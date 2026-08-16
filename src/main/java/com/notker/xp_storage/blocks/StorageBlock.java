@@ -461,7 +461,6 @@ public class StorageBlock extends BlockWithEntity implements BlockEntityProvider
                     transaction.commit();
                 }
                 tile.markDirty();
-                tile.toUpdatePacket();
             }
 
             //world.playSound(null, pos, SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE, SoundCategory.BLOCKS, 0.125f, 1f);

@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.ExperienceOrbEntity;
@@ -97,9 +98,17 @@ public class StorageBlockEntity extends BlockEntity {
             }
             isAuthPlayer = false;
             markDirty();
-            toUpdatePacket();
+            sync();
         }
     };
+
+    // Ask the server to resend this block entity to clients (flushUpdates -> toUpdatePacket).
+    // Keeps the hovering xp text in sync. Never call this from writeNbt!
+    public void sync() {
+        if (world != null && !world.isClient) {
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        }
+    }
 
     public void setUuidAndNameTo() {
         setUuidAndNameTo(Util.NIL_UUID, Text.of(""));
@@ -109,7 +118,7 @@ public class StorageBlockEntity extends BlockEntity {
         this.player_uuid = id;
         this.playerName = name;
         this.markDirty();
-        this.toUpdatePacket();
+        this.sync();
     }
 
 
@@ -127,10 +136,6 @@ public class StorageBlockEntity extends BlockEntity {
         tag.putString("playerName", this.playerName.toString());
         tag.putBoolean("vacuum", this.vacuum);
         writeIdToNbt(tag, ModBlocks.STORAGE_BLOCK_ENTITY);
-
-        if (world != null) {
-            world.updateListeners(pos, getCachedState(), getCachedState(), net.minecraft.block.Block.NOTIFY_ALL);
-        }
     }
 
     @Override
@@ -163,7 +168,8 @@ public class StorageBlockEntity extends BlockEntity {
 
     public void toggleVacuum() {
         this.vacuum = !this.vacuum;
-        this.toUpdatePacket();
+        this.markDirty();
+        this.sync();
     }
 
     public int getContainerExperience() {
