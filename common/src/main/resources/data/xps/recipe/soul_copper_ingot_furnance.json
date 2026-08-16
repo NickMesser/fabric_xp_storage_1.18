@@ -1,0 +1,12 @@
+{
+    "type":  "minecraft:smelting",
+    "ingredient":  {
+                       "item":  "xps:soul_copper_blend"
+                   },
+    "result":  {
+                   "id":  "xps:soul_copper_ingot"
+               },
+    "experience":  0.5,
+    "cookingtime":  400,
+    "group":  "soul_copper"
+}

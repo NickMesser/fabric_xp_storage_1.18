@@ -32,3 +32,7 @@ bin/
 
 run/
 /.github/
+
+# architectury
+
+.architectury-transformer/

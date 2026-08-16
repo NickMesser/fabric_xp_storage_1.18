@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "xps",
+  "version": "${version}",
+
+  "name": "Xp Obelisk",
+  "description": "Store and grow your experience points.",
+  "authors": [
+    "Meridanus"
+  ],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/xp-obelisk",
+    "sources": "https://github.com/Meridanus/fabric_xp_storage_1.18"
+  },
+
+  "license": "MIT",
+  "icon": "assets/xps/icon.png",
+
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.notker.xp_storage.fabric.XpStorageFabric"
+    ],
+    "client": [
+      "com.notker.xp_storage.fabric.client.XpStorageFabricClient"
+    ]
+  },
+  "mixins": [],
+
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric": "*",
+    "architectury": ">=13.0.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  }
+}

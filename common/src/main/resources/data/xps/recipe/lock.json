@@ -1,0 +1,20 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "pattern":  [
+                    "//",
+                    "II",
+                    "II"
+                ],
+    "key":  {
+                "/":  {
+                          "item":  "xps:xp_rod"
+                      },
+                "I":  {
+                          "item":  "xps:soul_copper_ingot"
+                      }
+            },
+    "result":  {
+                   "count":  1,
+                   "id":  "xps:lock"
+               }
+}

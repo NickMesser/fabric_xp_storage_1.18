@@ -1,0 +1,17 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "pattern":  [
+                    "III",
+                    "III",
+                    "III"
+                ],
+    "key":  {
+                "I":  {
+                          "item":  "xps:soul_copper_ingot"
+                      }
+            },
+    "result":  {
+                   "count":  1,
+                   "id":  "xps:block_soul_copper"
+               }
+}

@@ -1,0 +1,15 @@
+{
+    "type":  "minecraft:crafting_shapeless",
+    "ingredients":  [
+                        {
+                            "item":  "minecraft:raw_copper"
+                        },
+                        {
+                            "item":  "minecraft:soul_sand"
+                        }
+                    ],
+    "result":  {
+                   "count":  2,
+                   "id":  "xps:soul_copper_blend"
+               }
+}

@@ -1,0 +1,11 @@
+{
+    "type":  "minecraft:smoking",
+    "ingredient":  {
+                       "item":  "minecraft:enchanted_book"
+                   },
+    "result":  {
+                   "id":  "xps:xp_dust"
+               },
+    "experience":  0.1,
+    "cookingtime":  100
+}

@@ -1,0 +1,17 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "pattern":  [
+                    "nnn",
+                    "nnn",
+                    "nnn"
+                ],
+    "key":  {
+                "n":  {
+                          "item":  "xps:soul_copper_nugget"
+                      }
+            },
+    "result":  {
+                   "count":  1,
+                   "id":  "xps:soul_copper_ingot"
+               }
+}
