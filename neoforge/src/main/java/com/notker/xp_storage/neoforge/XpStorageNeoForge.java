@@ -19,7 +19,6 @@ public final class XpStorageNeoForge {
         modBus.addListener(XpStorageNeoForge::registerCapabilities);
 
         if (Platform.getEnvironment() == Env.CLIENT) {
-            XpStorageClient.init();
             modBus.addListener(XpStorageNeoForgeClient::onClientSetup);
         }
     }

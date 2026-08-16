@@ -12,8 +12,12 @@ public final class XpStorageNeoForgeClient {
     }
 
     public static void onClientSetup(FMLClientSetupEvent event) {
-        // NeoForge patches in a public per item register overload
-        event.enqueueWork(() -> ModelPredicateProviderRegistry.register(ModItems.XP_REMOVER.get(), Identifier.of("active"),
-                (itemStack, clientWorld, livingEntity, count) -> XpStorageClient.xpRemoverActivePredicate(itemStack, livingEntity)));
+        event.enqueueWork(() -> {
+            XpStorageClient.init();
+
+            // NeoForge patches in a public per item register overload
+            ModelPredicateProviderRegistry.register(ModItems.XP_REMOVER.get(), Identifier.of("active"),
+                    (itemStack, clientWorld, livingEntity, count) -> XpStorageClient.xpRemoverActivePredicate(itemStack, livingEntity));
+        });
     }
 }

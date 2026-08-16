@@ -45,7 +45,9 @@ public class StorageBlockEntityRenderer implements BlockEntityRenderer<StorageBl
             matrices.push();
             matrices.translate(0.5D, 1.2D, 0.5D);
             matrices.multiply(MinecraftClient.getInstance().getEntityRenderDispatcher().camera.getRotation());
-            matrices.scale(-0.0125F, -0.0125F, 0.0125F);
+            // 1.20.5+ flipped the billboard convention: x scale is positive now,
+            // with the old negative x the text faces away from the camera and is culled
+            matrices.scale(0.0125F, -0.0125F, 0.0125F);
             positionMatrix = matrices.peek().getPositionMatrix();
 
             mc.textRenderer.draw(levelsString, halfWidth, 0, 553648127, false, positionMatrix, vertexConsumers, TextRenderer.TextLayerType.SEE_THROUGH, j, light); //Shadow
