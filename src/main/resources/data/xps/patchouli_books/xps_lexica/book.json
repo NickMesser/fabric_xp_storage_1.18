@@ -7,5 +7,6 @@
   "model": "xps:handbook",
   "dont_generate_book": true,
   "custom_book_item": "xps:handbook",
-  "i18n": true
+  "i18n": true,
+  "use_resource_pack": true
 }

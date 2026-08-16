@@ -47,6 +47,10 @@ dependencies {
 	modCompileOnly "vazkii.patchouli:Patchouli:${project.patchouli_version}",{
 		exclude(group: "net.fabricmc.fabric-api")
 	}
+	// Patchouli in the dev client so the handbook can be tested (not bundled in the jar)
+	modLocalRuntime "vazkii.patchouli:Patchouli:${project.patchouli_version}",{
+		exclude(group: "net.fabricmc.fabric-api")
+	}
 }
 
 processResources {
