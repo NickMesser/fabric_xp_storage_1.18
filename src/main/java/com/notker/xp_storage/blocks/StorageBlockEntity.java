@@ -150,7 +150,9 @@ public class StorageBlockEntity extends BlockEntity {
         }
 
 
-        this.player_uuid = tag.getUuid("player_uuid");
+        if (tag.containsUuid("player_uuid")) {
+            this.player_uuid = tag.getUuid("player_uuid");
+        }
         this.playerName = Text.of(tag.getString("playerName"));
         this.vacuum = tag.getBoolean("vacuum");
     }

@@ -32,8 +32,5 @@
     "fabric": "*",
     "minecraft": "~1.20.0",
     "java": ">=17"
-  },
-  "suggests": {
-    "another-mod": "*"
   }
 }
