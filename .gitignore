@@ -37,3 +37,6 @@ run-*/
 # architectury
 
 .architectury-transformer/
+
+# local build iteration logs
+*.log
