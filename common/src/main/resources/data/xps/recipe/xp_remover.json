@@ -6,15 +6,9 @@
                     "InI"
                 ],
     "key":  {
-                "B":  {
-                          "item":  "xps:xp_dust"
-                      },
-                "I":  {
-                          "item":  "xps:soul_copper_ingot"
-                      },
-                "n":  {
-                          "item":  "xps:soul_copper_nugget"
-                      }
+                "B":  "xps:xp_dust",
+                "I":  "xps:soul_copper_ingot",
+                "n":  "xps:soul_copper_nugget"
             },
     "result":  {
                    "count":  1,

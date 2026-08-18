@@ -6,9 +6,7 @@
                     "nnn"
                 ],
     "key":  {
-                "n":  {
-                          "item":  "xps:soul_copper_nugget"
-                      }
+                "n":  "xps:soul_copper_nugget"
             },
     "result":  {
                    "count":  1,

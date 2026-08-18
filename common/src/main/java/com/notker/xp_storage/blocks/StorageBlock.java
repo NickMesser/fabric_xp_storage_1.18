@@ -5,156 +5,156 @@ import com.notker.xp_storage.XpFunctions;
 import com.notker.xp_storage.XpStorage;
 import com.notker.xp_storage.regestry.ModBlocks;
 import com.notker.xp_storage.regestry.ModComponents;
-import com.notker.xp_storage.regestry.ModFluids;
 import com.notker.xp_storage.regestry.ModItems;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.Waterloggable;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityTicker;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.ItemActionResult;
 import net.minecraft.util.Util;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.BlockGetter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
-public class StorageBlock extends BlockWithEntity implements Waterloggable {
-    public static final MapCodec<StorageBlock> CODEC = createCodec(StorageBlock::new);
-    public static final BooleanProperty CHARGED = BooleanProperty.of("charged");
+public class StorageBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
+    public static final MapCodec<StorageBlock> CODEC = simpleCodec(StorageBlock::new);
+    public static final BooleanProperty CHARGED = BooleanProperty.create("charged");
 
-    public StorageBlock(Settings settings) {
-        super(settings.nonOpaque());
-        setDefaultState(getStateManager().getDefaultState()
-                .with(Properties.HORIZONTAL_FACING, Direction.NORTH)
-                .with(CHARGED, false)
-                .with(Properties.WATERLOGGED, false));
+    public StorageBlock(Properties properties) {
+        super(properties.noOcclusion());
+        registerDefaultState(getStateDefinition().any()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
+                .setValue(CHARGED, false)
+                .setValue(BlockStateProperties.WATERLOGGED, false));
     }
 
     @Override
-    protected MapCodec<? extends BlockWithEntity> getCodec() {
+    protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
     }
 
     @Override
-    protected BlockRenderType getRenderType(BlockState state) {
-        return BlockRenderType.MODEL;
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
     }
 
     @Nullable
     @Override
-    public BlockState getPlacementState(ItemPlacementContext ctx) {
-        FluidState fluidState = ctx.getWorld().getFluidState(ctx.getBlockPos());
-        boolean bl = fluidState.getFluid() == Fluids.WATER;
+    public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        FluidState fluidState = ctx.getLevel().getFluidState(ctx.getClickedPos());
+        boolean bl = fluidState.getType() == Fluids.WATER;
         // Place Block the same Direction as the Player when sneaking
-        if (Objects.requireNonNull(ctx.getPlayer()).isSneaking()) {
-            return this.getDefaultState().with(Properties.HORIZONTAL_FACING, ctx.getHorizontalPlayerFacing()).with(Properties.WATERLOGGED, bl);
+        if (Objects.requireNonNull(ctx.getPlayer()).isShiftKeyDown()) {
+            return this.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, ctx.getHorizontalDirection()).setValue(BlockStateProperties.WATERLOGGED, bl);
         }
         // Place Block the opposite Direction as the Player
-        return this.getDefaultState().with(Properties.HORIZONTAL_FACING, ctx.getHorizontalPlayerFacing().getOpposite()).with(Properties.WATERLOGGED, bl);
+        return this.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, ctx.getHorizontalDirection().getOpposite()).setValue(BlockStateProperties.WATERLOGGED, bl);
     }
 
     @Override
-    protected BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState, WorldAccess world, BlockPos pos, BlockPos neighborPos) {
-        if (state.get(Properties.WATERLOGGED)) {
-            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess tickAccess, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        if (state.getValue(BlockStateProperties.WATERLOGGED)) {
+            tickAccess.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
 
-        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
+        return super.updateShape(state, level, tickAccess, pos, direction, neighborPos, neighborState, random);
     }
 
     @Override
     protected FluidState getFluidState(BlockState state) {
-        return state.get(Properties.WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+        return state.getValue(BlockStateProperties.WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
 
     @Override
-    protected VoxelShape getOutlineShape(BlockState state, BlockView view, BlockPos pos, ShapeContext ctx) {
-        VoxelShape bottom = Block.createCuboidShape(1D, 0D, 1D, 15D, 2D, 15D);
-        VoxelShape top = Block.createCuboidShape(2D, 2D, 2D, 14D, 14D, 14D);
+    protected VoxelShape getShape(BlockState state, BlockGetter view, BlockPos pos, CollisionContext ctx) {
+        VoxelShape bottom = Block.box(1D, 0D, 1D, 15D, 2D, 15D);
+        VoxelShape top = Block.box(2D, 2D, 2D, 14D, 14D, 14D);
 
-        return VoxelShapes.union(bottom, top);
+        return Shapes.or(bottom, top);
     }
 
     @Override
-    public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
-        final StorageBlockEntity tile = (StorageBlockEntity) world.getBlockEntity(pos);
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        final StorageBlockEntity tile = (StorageBlockEntity) level.getBlockEntity(pos);
         if (tile == null) {
-            return super.onBreak(world, pos, state, player);
+            return super.playerWillDestroy(level, pos, state, player);
         }
 
         ItemStack drop = new ItemStack(asItem());
 
         if (tile.xpDroplets > 0 || !tile.player_uuid.equals(Util.NIL_UUID)) {
-            BlockItem.setBlockEntityData(drop, ModBlocks.STORAGE_BLOCK_ENTITY.get(), tile.getNbtData());
+            BlockItem.setBlockEntityData(drop, ModBlocks.STORAGE_BLOCK_ENTITY.get(), tile.buildItemData());
+            // hasGlint is gone in 26.1, glint is data: filled obelisk drops sparkle
+            drop.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         }
 
-        dropStack(world, pos, drop);
+        popResource(level, pos, drop);
 
-        return super.onBreak(world, pos, state, player);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> stateManager) {
-        stateManager.add(Properties.HORIZONTAL_FACING);
-        stateManager.add(CHARGED);
-        stateManager.add(Properties.WATERLOGGED);
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(BlockStateProperties.HORIZONTAL_FACING);
+        builder.add(CHARGED);
+        builder.add(BlockStateProperties.WATERLOGGED);
     }
 
     @Override
-    public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
-        final StorageBlockEntity tile = (StorageBlockEntity) world.getBlockEntity(pos);
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
+        final StorageBlockEntity tile = (StorageBlockEntity) level.getBlockEntity(pos);
         if (tile == null) {
             return;
         }
 
         if (tile.xpDroplets != 0) {
-            world.setBlockState(pos, state.with(CHARGED, true));
+            level.setBlock(pos, state.setValue(CHARGED, true), Block.UPDATE_ALL);
         }
-        super.onPlaced(world, pos, state, placer, itemStack);
+        super.setPlacedBy(level, pos, state, placer, itemStack);
     }
 
     @Override
-    public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
-        super.randomDisplayTick(state, world, pos, random);
-        final StorageBlockEntity tile = (StorageBlockEntity) world.getBlockEntity(pos);
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        super.animateTick(state, level, pos, random);
+        final StorageBlockEntity tile = (StorageBlockEntity) level.getBlockEntity(pos);
         if (tile != null && tile.vacuum) {
 
             double targetX = pos.getX() + 0.5D;
@@ -164,242 +164,242 @@ public class StorageBlock extends BlockWithEntity implements Waterloggable {
             double offsetX = 1D - (double) random.nextInt(3);
             double offsetZ = 1D - (double) random.nextInt(3);
 
-            world.addParticle(ParticleTypes.PORTAL, targetX, targetY, targetZ, offsetX, 0.1, offsetZ);
+            level.addParticle(ParticleTypes.PORTAL, targetX, targetY, targetZ, offsetX, 0.1, offsetZ);
         }
     }
 
     @Override
-    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         // Interactions all need an item in hand, an empty hand just gets consumed like before
-        return ActionResult.CONSUME;
+        return InteractionResult.CONSUME;
     }
 
     @Override
-    protected ItemActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (!world.isClient) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!level.isClientSide()) {
 
-            final StorageBlockEntity tile = (StorageBlockEntity) world.getBlockEntity(pos);
+            final StorageBlockEntity tile = (StorageBlockEntity) level.getBlockEntity(pos);
 
             if (tile == null) {
-                return ItemActionResult.FAIL;
+                return InteractionResult.FAIL;
             }
 
-            ItemStack mainHand = player.getStackInHand(Hand.MAIN_HAND);
-            int itemCountInHand = player.getStackInHand(hand).getCount();
+            ItemStack mainHand = player.getItemInHand(InteractionHand.MAIN_HAND);
+            int itemCountInHand = player.getItemInHand(hand).getCount();
             boolean tileIsLocked = !tile.player_uuid.equals(Util.NIL_UUID);
-            boolean isTileOwner = tile.player_uuid.equals(player.getUuid());
+            boolean isTileOwner = tile.player_uuid.equals(player.getUUID());
             boolean isSurvival = !player.isCreative() && !player.isSpectator();
 
             // Inspector
-            if (mainHand.isOf(ModItems.INSPECTOR.get())) {
-                return displayContainerInfo(world, pos, player, tile);
+            if (mainHand.is(ModItems.INSPECTOR.get())) {
+                return displayContainerInfo(level, pos, player, tile);
             }
 
             // Check if Player is Authorized
             if (tileIsLocked && !isTileOwner && !player.isCreative()) {
-                return containerAccessDenied(world, pos, player);
+                return containerAccessDenied(level, pos, player);
             }
 
             // Key
-            if (mainHand.isOf(ModItems.KEY.get()) && (isTileOwner || player.isCreative())) {
-                return unlockContainer(world, pos, player, hand, isSurvival, itemCountInHand, tile);
+            if (mainHand.is(ModItems.KEY.get()) && (isTileOwner || player.isCreative())) {
+                return unlockContainer(level, pos, player, hand, isSurvival, itemCountInHand, tile);
             }
 
             // Redstone Torch
-            if (mainHand.isOf(Items.REDSTONE_TORCH)) {
-                return toggleVacuum(world, pos, tile);
+            if (mainHand.is(Items.REDSTONE_TORCH)) {
+                return toggleVacuum(level, pos, tile);
             }
 
             // XP Berries
-            if (mainHand.isOf(ModItems.XP_BERRIES.get())) {
-                return insertXpBerries(itemCountInHand, world, pos, player, hand, tile);
+            if (mainHand.is(ModItems.XP_BERRIES.get())) {
+                return insertXpBerries(itemCountInHand, level, pos, player, hand, tile);
             }
 
             // Sculk Block
-            if (mainHand.isOf(Items.SCULK)) {
-                return insertSculkBlock(itemCountInHand, world, pos, player, hand, tile);
+            if (mainHand.is(Items.SCULK)) {
+                return insertSculkBlock(itemCountInHand, level, pos, player, hand, tile);
             }
 
             // Lock
-            if (mainHand.isOf(ModItems.LOCK.get())) {
+            if (mainHand.is(ModItems.LOCK.get())) {
                 if (tileIsLocked) {
-                    return containerIsAlreadyLocked(world, pos, player);
+                    return containerIsAlreadyLocked(level, pos, player);
                 }
-                return lockContainer(world, pos, player, hand, itemCountInHand, tile);
+                return lockContainer(level, pos, player, hand, itemCountInHand, tile);
             }
 
             // XP Tool
-            if (mainHand.isOf(ModItems.XP_REMOVER.get())) {
+            if (mainHand.is(ModItems.XP_REMOVER.get())) {
                 if (mainHand.getOrDefault(ModComponents.XP_REMOVER_MODE.get(), false)) {
-                    return containerXpToPlayer(itemCountInHand, world, pos, player, tile);
+                    return containerXpToPlayer(itemCountInHand, level, pos, player, tile);
                 }
 
-                return playerXpToContainer(itemCountInHand, world, pos, player, tile);
+                return playerXpToContainer(itemCountInHand, level, pos, player, tile);
             }
 
             // GlassBottle
-            if (mainHand.isOf(Items.GLASS_BOTTLE)) {
-                return fillGlassBottle(world, pos, player, hand, tile);
+            if (mainHand.is(Items.GLASS_BOTTLE)) {
+                return fillGlassBottle(level, pos, player, hand, tile);
             }
 
             // EP Flask
-            if (mainHand.isOf(Items.EXPERIENCE_BOTTLE)) {
-                return insertBottleXP(itemCountInHand, world, pos, player, hand, tile);
+            if (mainHand.is(Items.EXPERIENCE_BOTTLE)) {
+                return insertBottleXP(itemCountInHand, level, pos, player, hand, tile);
             }
 
             // Empty Bucket
-            if (mainHand.isOf(Items.BUCKET)) {
-                return fillBucketOnContainer(world, pos, player, hand, tile);
+            if (mainHand.is(Items.BUCKET)) {
+                return fillBucketOnContainer(level, pos, player, hand, tile);
             }
 
             // Experience Bucket
-            if (mainHand.isOf(ModItems.XP_BUCKET.get())) {
-                return emptyBucketOnContainer(world, pos, player, hand, tile);
+            if (mainHand.is(ModItems.XP_BUCKET.get())) {
+                return emptyBucketOnContainer(level, pos, player, hand, tile);
             }
 
             // Mending Item Repair
-            if (mainHand.isDamaged() && EnchantmentHelper.getLevel(getMending(world), mainHand) > 0) {
-                return repairItem(world, pos, tile, mainHand);
+            if (mainHand.isDamaged() && EnchantmentHelper.getItemEnchantmentLevel(getMending(level), mainHand) > 0) {
+                return repairItem(level, pos, tile, mainHand);
             }
         }
 
-        return ItemActionResult.CONSUME;
+        return InteractionResult.CONSUME;
     }
 
-    private static RegistryEntry<Enchantment> getMending(World world) {
-        return world.getRegistryManager().get(RegistryKeys.ENCHANTMENT).entryOf(Enchantments.MENDING);
+    private static Holder<Enchantment> getMending(Level level) {
+        return level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.MENDING);
     }
 
-    private ItemActionResult repairItem(World world, BlockPos pos, StorageBlockEntity tile, ItemStack mainHand) {
+    private InteractionResult repairItem(Level level, BlockPos pos, StorageBlockEntity tile, ItemStack mainHand) {
         if (tile.getContainerExperience() > 0) {
             tile.isAuthPlayer = true;
-            int xpCostToRepair = mainHand.getDamage() / 2;
+            int xpCostToRepair = mainHand.getDamageValue() / 2;
 
             // Enough Xp to repair Item complete
             if (tile.getContainerExperience() >= xpCostToRepair) {
-                mainHand.setDamage(0);
+                mainHand.setDamageValue(0);
 
                 // Not enough xp, calculate new Damage level
             } else {
                 int maxDamageWithXp = tile.getContainerExperience() * 2;
                 xpCostToRepair = tile.getContainerExperience();
-                mainHand.setDamage(mainHand.getDamage() - maxDamageWithXp);
+                mainHand.setDamageValue(mainHand.getDamageValue() - maxDamageWithXp);
             }
 
             tile.extractDroplets(xpCostToRepair * XpStorage.MB_PER_XP, false);
 
-            world.playSound(null, pos, SoundEvents.BLOCK_REDSTONE_TORCH_BURNOUT, SoundCategory.BLOCKS, 1f, 1f);
+            level.playSound(null, pos, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 1f, 1f);
             tile.isAuthPlayer = false;
         }
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult toggleVacuum(World world, BlockPos pos, StorageBlockEntity tile) {
+    private InteractionResult toggleVacuum(Level level, BlockPos pos, StorageBlockEntity tile) {
         tile.toggleVacuum();
 
-        world.playSound(null, pos, SoundEvents.BLOCK_LEVER_CLICK, SoundCategory.BLOCKS, 1f, 1f);
-        return ItemActionResult.SUCCESS;
+        level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1f, 1f);
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult containerIsAlreadyLocked(World world, BlockPos pos, PlayerEntity player) {
-        player.sendMessage(Text.translatable("text.storageBlock.isLocked"), true);
+    private InteractionResult containerIsAlreadyLocked(Level level, BlockPos pos, Player player) {
+        player.sendOverlayMessage(Component.translatable("text.storageBlock.isLocked"));
 
-        world.playSound(null, pos, SoundEvents.BLOCK_SCULK_SENSOR_CLICKING, SoundCategory.BLOCKS, 1f, 1f);
+        level.playSound(null, pos, SoundEvents.SCULK_CLICKING, SoundSource.BLOCKS, 1f, 1f);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult containerAccessDenied(World world, BlockPos pos, PlayerEntity player) {
-        player.sendMessage(Text.translatable("text.storageBlock.denied"), true);
+    private InteractionResult containerAccessDenied(Level level, BlockPos pos, Player player) {
+        player.sendOverlayMessage(Component.translatable("text.storageBlock.denied"));
 
-        world.playSound(null, pos, SoundEvents.BLOCK_SCULK_SENSOR_CLICKING, SoundCategory.BLOCKS, 1f, 1f);
+        level.playSound(null, pos, SoundEvents.SCULK_CLICKING, SoundSource.BLOCKS, 1f, 1f);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult emptyBucketOnContainer(World world, BlockPos pos, PlayerEntity player, Hand hand, StorageBlockEntity tile) {
+    private InteractionResult emptyBucketOnContainer(Level level, BlockPos pos, Player player, InteractionHand hand, StorageBlockEntity tile) {
         tile.insertDroplets(XpStorage.BUCKET, false);
-        player.getStackInHand(hand).setCount(0);
-        player.getInventory().offerOrDrop(new ItemStack(Items.BUCKET));
+        player.getItemInHand(hand).setCount(0);
+        player.getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET));
 
-        world.playSound(null, pos, SoundEvents.ITEM_BUCKET_EMPTY, SoundCategory.BLOCKS, 1f, 1f);
+        level.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1f, 1f);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult fillBucketOnContainer(World world, BlockPos pos, PlayerEntity player, Hand hand, StorageBlockEntity tile) {
+    private InteractionResult fillBucketOnContainer(Level level, BlockPos pos, Player player, InteractionHand hand, StorageBlockEntity tile) {
         if (tile.xpDroplets >= XpStorage.BUCKET) {
             tile.isAuthPlayer = true;
             if (tile.extractDroplets(XpStorage.BUCKET, false) == XpStorage.BUCKET) {
-                player.getStackInHand(hand).decrement(1);
-                player.getInventory().offerOrDrop(new ItemStack(ModItems.XP_BUCKET.get()));
+                player.getItemInHand(hand).shrink(1);
+                player.getInventory().placeItemBackInInventory(new ItemStack(ModItems.XP_BUCKET.get()));
 
-                world.playSound(null, pos, SoundEvents.ITEM_BUCKET_FILL, SoundCategory.BLOCKS, 1f, 1f);
+                level.playSound(null, pos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1f, 1f);
             }
             tile.isAuthPlayer = false;
         }
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult fillGlassBottle(World world, BlockPos pos, PlayerEntity player, Hand hand, StorageBlockEntity tile) {
+    private InteractionResult fillGlassBottle(Level level, BlockPos pos, Player player, InteractionHand hand, StorageBlockEntity tile) {
         if (tile.xpDroplets >= XpStorage.BOTTLE) {
             tile.isAuthPlayer = true;
             if (tile.extractDroplets(XpStorage.BOTTLE, false) == XpStorage.BOTTLE) {
                 ItemStack fullBottle = new ItemStack(Items.EXPERIENCE_BOTTLE);
                 fullBottle.setCount(1);
 
-                world.playSound(null, pos, SoundEvents.BLOCK_BREWING_STAND_BREW, SoundCategory.BLOCKS, 0.125f, 1f);
+                level.playSound(null, pos, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 0.125f, 1f);
 
-                player.getStackInHand(hand).decrement(1);
+                player.getItemInHand(hand).shrink(1);
 
-                player.getInventory().offerOrDrop(fullBottle);
+                player.getInventory().placeItemBackInInventory(fullBottle);
             }
             tile.isAuthPlayer = false;
         }
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult insertXpBerries(int itemCount, World world, BlockPos pos, PlayerEntity player, Hand hand, StorageBlockEntity tile) {
+    private InteractionResult insertXpBerries(int itemCount, Level level, BlockPos pos, Player player, InteractionHand hand, StorageBlockEntity tile) {
         tile.insertDroplets(itemCount * XpStorage.MB_PER_BERRIE, false);
-        world.playSound(null, pos, SoundEvents.BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES, SoundCategory.BLOCKS, 1f, 1f);
+        level.playSound(null, pos, SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES, SoundSource.BLOCKS, 1f, 1f);
 
-        player.getStackInHand(hand).setCount(0);
+        player.getItemInHand(hand).setCount(0);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult insertSculkBlock(int itemCount, World world, BlockPos pos, PlayerEntity player, Hand hand, StorageBlockEntity tile) {
+    private InteractionResult insertSculkBlock(int itemCount, Level level, BlockPos pos, Player player, InteractionHand hand, StorageBlockEntity tile) {
         tile.insertDroplets(itemCount * XpStorage.MB_PER_XP, false);
-        world.playSound(null, pos, SoundEvents.BLOCK_SCULK_BREAK, SoundCategory.BLOCKS, 1f, 1f);
+        level.playSound(null, pos, SoundEvents.SCULK_BLOCK_BREAK, SoundSource.BLOCKS, 1f, 1f);
 
-        player.getStackInHand(hand).setCount(0);
+        player.getItemInHand(hand).setCount(0);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult insertBottleXP(int itemCount, World world, BlockPos pos, PlayerEntity player, Hand hand, StorageBlockEntity tile) {
+    private InteractionResult insertBottleXP(int itemCount, Level level, BlockPos pos, Player player, InteractionHand hand, StorageBlockEntity tile) {
         ItemStack emptyBottles = new ItemStack(Items.GLASS_BOTTLE);
         emptyBottles.setCount(itemCount);
 
         long xpToInsert = XpStorage.BOTTLE * itemCount;
 
         tile.insertDroplets(xpToInsert, false);
-        world.playSound(null, pos, SoundEvents.BLOCK_BREWING_STAND_BREW, SoundCategory.BLOCKS, 1f, 1f);
+        level.playSound(null, pos, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1f, 1f);
 
-        player.getStackInHand(hand).setCount(0);
+        player.getItemInHand(hand).setCount(0);
 
-        dropStack(world, pos, player.getHorizontalFacing().getOpposite(), emptyBottles);
+        popResourceFromFace(level, pos, player.getDirection().getOpposite(), emptyBottles);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult containerXpToPlayer(int itemCount, World world, BlockPos pos, PlayerEntity player, StorageBlockEntity tile) {
+    private InteractionResult containerXpToPlayer(int itemCount, Level level, BlockPos pos, Player player, StorageBlockEntity tile) {
         if (tile.xpDroplets > 0) {
             for (int i = 0; i < itemCount; i++) {
                 tile.isAuthPlayer = true;
-                int xpToNextLevel = XpFunctions.exp_to_reach_next_lvl(player.getNextLevelExperience(), player.experienceProgress);
+                int xpToNextLevel = XpFunctions.exp_to_reach_next_lvl(player.getXpNeededForNextLevel(), player.experienceProgress);
                 int storageXP = tile.getContainerExperience();
 
                 if (storageXP == 0) {
@@ -408,104 +408,104 @@ public class StorageBlock extends BlockWithEntity implements Waterloggable {
 
                 if (storageXP >= xpToNextLevel) {
                     tile.extractDroplets(xpToNextLevel * XpStorage.MB_PER_XP, false);
-                    player.addExperience(xpToNextLevel);
+                    player.giveExperiencePoints(xpToNextLevel);
                 } else {
                     tile.isAuthPlayer = true;
                     tile.extractDroplets(tile.xpDroplets, false);
-                    player.addExperience(storageXP);
+                    player.giveExperiencePoints(storageXP);
                 }
             }
 
-            world.playSound(null, pos, SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE.value(), SoundCategory.BLOCKS, 0.125f, 1f);
+            level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, 0.125f, 1f);
         }
         tile.isAuthPlayer = false;
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult playerXpToContainer(int itemCount, World world, BlockPos pos, PlayerEntity player, StorageBlockEntity tile) {
-        if (XpFunctions.get_total_xp(player.experienceLevel, player.getNextLevelExperience(), player.experienceProgress) > 0) {
+    private InteractionResult playerXpToContainer(int itemCount, Level level, BlockPos pos, Player player, StorageBlockEntity tile) {
+        if (XpFunctions.get_total_xp(player.experienceLevel, player.getXpNeededForNextLevel(), player.experienceProgress) > 0) {
 
             int xpToInsert = 0;
 
             for (int i = 0; i < itemCount; i++) {
-                int totalPlayerXp = XpFunctions.get_total_xp(player.experienceLevel, player.getNextLevelExperience(), player.experienceProgress);
-                int xpExchange = XpFunctions.xp_value_from_bar(player.getNextLevelExperience(), player.experienceProgress);
+                int totalPlayerXp = XpFunctions.get_total_xp(player.experienceLevel, player.getXpNeededForNextLevel(), player.experienceProgress);
+                int xpExchange = XpFunctions.xp_value_from_bar(player.getXpNeededForNextLevel(), player.experienceProgress);
                 if (xpExchange == 0) {
                     xpExchange = XpFunctions.getToNextLowerExperienceLevel(player.experienceLevel);
                     player.experienceProgress = 0f;
                 }
 
                 if (totalPlayerXp >= xpExchange) {
-                    player.addExperience(-xpExchange);
+                    player.giveExperiencePoints(-xpExchange);
                     xpToInsert += xpExchange;
                 } else {
-                    player.addExperience(-totalPlayerXp);
+                    player.giveExperiencePoints(-totalPlayerXp);
                     xpToInsert += totalPlayerXp;
                 }
             }
 
             tile.insertDroplets((long) xpToInsert * XpStorage.MB_PER_XP, false);
 
-            world.playSound(null, pos, SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, SoundCategory.BLOCKS, 0.125f, 1f);
+            level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 0.125f, 1f);
         }
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult unlockContainer(World world, BlockPos pos, PlayerEntity player, Hand hand, boolean isSurvival, int itemCountInHand, StorageBlockEntity tile) {
+    private InteractionResult unlockContainer(Level level, BlockPos pos, Player player, InteractionHand hand, boolean isSurvival, int itemCountInHand, StorageBlockEntity tile) {
         tile.setUuidAndNameTo();
 
-        player.sendMessage(Text.translatable("text.storageBlock.isOpen"), true);
-        world.playSound(null, pos, SoundEvents.BLOCK_SMITHING_TABLE_USE, SoundCategory.BLOCKS, 1f, 1f);
+        player.sendOverlayMessage(Component.translatable("text.storageBlock.isOpen"));
+        level.playSound(null, pos, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1f, 1f);
 
         if (isSurvival) {
-            player.getStackInHand(hand).setCount(itemCountInHand > 1 ? itemCountInHand - 1 : 0);
+            player.getItemInHand(hand).setCount(itemCountInHand > 1 ? itemCountInHand - 1 : 0);
         }
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult lockContainer(World world, BlockPos pos, PlayerEntity player, Hand hand, int itemCountInHand, StorageBlockEntity tile) {
-        tile.setUuidAndNameTo(player.getUuid(), player.getName());
+    private InteractionResult lockContainer(Level level, BlockPos pos, Player player, InteractionHand hand, int itemCountInHand, StorageBlockEntity tile) {
+        tile.setUuidAndNameTo(player.getUUID(), player.getName());
 
-        player.sendMessage(Text.translatable("text.storageBlock.locked"), true);
-        world.playSound(null, pos, SoundEvents.BLOCK_SMITHING_TABLE_USE, SoundCategory.BLOCKS, 1f, 1f);
+        player.sendOverlayMessage(Component.translatable("text.storageBlock.locked"));
+        level.playSound(null, pos, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1f, 1f);
 
-        player.getStackInHand(hand).setCount(itemCountInHand > 1 ? itemCountInHand - 1 : 0);
+        player.getItemInHand(hand).setCount(itemCountInHand > 1 ? itemCountInHand - 1 : 0);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    private ItemActionResult displayContainerInfo(World world, BlockPos pos, PlayerEntity player, StorageBlockEntity tile) {
-        int totalXp = XpFunctions.get_total_xp(player.experienceLevel, player.getNextLevelExperience(), player.experienceProgress);
+    private InteractionResult displayContainerInfo(Level level, BlockPos pos, Player player, StorageBlockEntity tile) {
+        int totalXp = XpFunctions.get_total_xp(player.experienceLevel, player.getXpNeededForNextLevel(), player.experienceProgress);
         UUID noUUid = Util.NIL_UUID;
 
         if (!tile.player_uuid.equals(noUUid)) {
-            player.sendMessage(Text.translatable("item.tooltip.owner", tile.playerName.getString()), false);
-            player.sendMessage(Text.literal("UUid: " + tile.player_uuid), false);
+            player.sendSystemMessage(Component.translatable("item.tooltip.owner", tile.playerName.getString()));
+            player.sendSystemMessage(Component.literal("UUid: " + tile.player_uuid));
         } else {
-            player.sendMessage(Text.translatable("item.debug_info.xp.container_no_owner"), false);
+            player.sendSystemMessage(Component.translatable("item.debug_info.xp.container_no_owner"));
         }
         String xp = String.format(Locale.GERMAN, "%,d", tile.getContainerExperience());
         String playerXp = String.format(Locale.GERMAN, "%,d", totalXp);
-        player.sendMessage(Text.translatable("item.debug_info.xp.container_info", xp, Integer.MAX_VALUE), false);
-        player.sendMessage(Text.translatable("item.debug_info.xp.container_fill", tile.getContainerFillPercentage()), false);
-        player.sendMessage(Text.translatable("item.debug_info.xp.player_info", playerXp), false);
+        player.sendSystemMessage(Component.translatable("item.debug_info.xp.container_info", xp, Integer.MAX_VALUE));
+        player.sendSystemMessage(Component.translatable("item.debug_info.xp.container_fill", tile.getContainerFillPercentage()));
+        player.sendSystemMessage(Component.translatable("item.debug_info.xp.player_info", playerXp));
 
         if (tile.vacuum) {
-            player.sendMessage(Text.translatable("text.storageBlock.vacuum"), false);
+            player.sendSystemMessage(Component.translatable("text.storageBlock.vacuum"));
         }
 
-        world.playSound(null, pos, SoundEvents.ITEM_BOOK_PUT, SoundCategory.BLOCKS, 0.5f, 1f);
+        level.playSound(null, pos, SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 0.5f, 1f);
 
-        return ItemActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new StorageBlockEntity(pos, state);
     }
 
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return validateTicker(type, ModBlocks.STORAGE_BLOCK_ENTITY.get(), StorageBlockEntity::tick);
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return createTickerHelper(type, ModBlocks.STORAGE_BLOCK_ENTITY.get(), StorageBlockEntity::tick);
     }
 }

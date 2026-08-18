@@ -1,8 +1,6 @@
 {
     "type":  "minecraft:smelting",
-    "ingredient":  {
-                       "item":  "xps:soul_copper_blend"
-                   },
+    "ingredient":  "xps:soul_copper_blend",
     "result":  {
                    "id":  "xps:soul_copper_ingot"
                },

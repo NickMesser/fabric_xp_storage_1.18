@@ -1,50 +1,59 @@
 package com.notker.xp_storage.regestry;
 
 import com.notker.xp_storage.XpStorage;
+import com.notker.xp_storage.XpsPlatform;
 import com.notker.xp_storage.blocks.StorageBlock;
 import com.notker.xp_storage.blocks.StorageBlockEntity;
 import com.notker.xp_storage.blocks.XpBerrieBushBlock;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.sound.BlockSoundGroup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+import java.util.function.Function;
 
 public class ModBlocks {
 
-    public static final String TAG_ID = "BlockEntityTag";
-
-    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(XpStorage.MOD_ID, RegistryKeys.BLOCK);
+    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(XpStorage.MOD_ID, Registries.BLOCK);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
-            DeferredRegister.create(XpStorage.MOD_ID, RegistryKeys.BLOCK_ENTITY_TYPE);
+            DeferredRegister.create(XpStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
-    public static final RegistrySupplier<StorageBlock> BLOCK_XP_OBELISK = BLOCKS.register("block_xp_obelisk",
-            () -> new StorageBlock(AbstractBlock.Settings.create()
-                    .sounds(BlockSoundGroup.METAL)
+    // 26.x: block properties must carry their registry id
+    private static <T extends Block> RegistrySupplier<T> registerBlock(String name, Function<BlockBehaviour.Properties, T> factory) {
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(XpStorage.MOD_ID, name));
+        return BLOCKS.register(name, () -> factory.apply(BlockBehaviour.Properties.of().setId(key)));
+    }
+
+    public static final RegistrySupplier<StorageBlock> BLOCK_XP_OBELISK = registerBlock("block_xp_obelisk",
+            props -> new StorageBlock(props
+                    .sound(SoundType.METAL)
                     .strength(0.25f, 1000.0f)
-                    .requiresTool()
-                    .luminance(state -> 10)));
+                    .requiresCorrectToolForDrops()
+                    .lightLevel(state -> 10)));
 
-    public static final RegistrySupplier<Block> BLOCK_SOUL_COPPER = BLOCKS.register("block_soul_copper",
-            () -> new Block(AbstractBlock.Settings.create()
-                    .sounds(BlockSoundGroup.METAL)
+    public static final RegistrySupplier<Block> BLOCK_SOUL_COPPER = registerBlock("block_soul_copper",
+            props -> new Block(props
+                    .sound(SoundType.METAL)
                     .strength(0.25f, 1000f)
-                    .requiresTool()));
+                    .requiresCorrectToolForDrops()));
 
-    public static final RegistrySupplier<XpBerrieBushBlock> XP_BERRIE_BUSH_BLOCK = BLOCKS.register("xp_berrie_bush_block",
-            () -> new XpBerrieBushBlock(AbstractBlock.Settings.create()
-                    .nonOpaque()
+    public static final RegistrySupplier<XpBerrieBushBlock> XP_BERRIE_BUSH_BLOCK = registerBlock("xp_berrie_bush_block",
+            props -> new XpBerrieBushBlock(props
+                    .noOcclusion()
                     .noCollision()
-                    .ticksRandomly()
-                    .breakInstantly()
-                    .sounds(BlockSoundGroup.CROP)
-                    .emissiveLighting((state, world, pos) -> true)));
+                    .randomTicks()
+                    .instabreak()
+                    .sound(SoundType.CROP)
+                    .emissiveRendering((state, world, pos) -> true)));
 
     public static final RegistrySupplier<BlockEntityType<StorageBlockEntity>> STORAGE_BLOCK_ENTITY =
             BLOCK_ENTITY_TYPES.register("entity_xp_obelisk",
-                    () -> BlockEntityType.Builder.create(StorageBlockEntity::new, BLOCK_XP_OBELISK.get()).build(null));
+                    () -> XpsPlatform.createBlockEntityType(StorageBlockEntity::new, BLOCK_XP_OBELISK.get()));
 
     public static void register() {
         BLOCKS.register();

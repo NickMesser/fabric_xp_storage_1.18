@@ -6,12 +6,8 @@
                     "II "
                 ],
     "key":  {
-                "/":  {
-                          "item":  "xps:xp_rod"
-                      },
-                "I":  {
-                          "item":  "xps:soul_copper_ingot"
-                      }
+                "/":  "xps:xp_rod",
+                "I":  "xps:soul_copper_ingot"
             },
     "result":  {
                    "count":  1,

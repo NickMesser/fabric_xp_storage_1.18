@@ -1,12 +1,8 @@
 {
     "type":  "minecraft:crafting_shapeless",
     "ingredients":  [
-                        {
-                            "item":  "minecraft:blaze_rod"
-                        },
-                        {
-                            "item":  "xps:xp_dust"
-                        }
+                        "minecraft:blaze_rod",
+                        "xps:xp_dust"
                     ],
     "result":  {
                    "count":  1,

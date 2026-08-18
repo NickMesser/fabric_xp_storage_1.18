@@ -6,21 +6,11 @@
         "sNs"
     ],
     "key": {
-        "a": {
-            "item": "minecraft:amethyst_shard"
-        },
-        "s": {
-            "tag": "xps:seeds_list"
-        },
-        "U": {
-            "item": "xps:xp_bucket"
-        },
-        "n": {
-            "item": "minecraft:nether_wart"
-        },
-        "N": {
-            "item": "xps:soul_copper_nugget"
-        }
+        "a": "minecraft:amethyst_shard",
+        "s": "#xps:seeds_list",
+        "U": "xps:xp_bucket",
+        "n": "minecraft:nether_wart",
+        "N": "xps:soul_copper_nugget"
     },
     "result": {
         "id": "xps:xp_berries_seeds",

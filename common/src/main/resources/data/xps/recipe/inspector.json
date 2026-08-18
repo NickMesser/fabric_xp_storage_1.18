@@ -6,15 +6,9 @@
                     "/n "
                 ],
     "key":  {
-                "n":  {
-                          "item":  "xps:soul_copper_nugget"
-                      },
-                "G":  {
-                          "tag":  "minecraft:glass_panes"
-                      },
-                "/":  {
-                          "item":  "xps:xp_rod"
-                      }
+                "n":  "xps:soul_copper_nugget",
+                "G":  "#minecraft:glass_panes",
+                "/":  "xps:xp_rod"
             },
     "result":  {
                    "count":  1,

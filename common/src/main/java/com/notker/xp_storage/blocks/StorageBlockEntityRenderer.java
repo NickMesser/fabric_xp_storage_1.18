@@ -1,94 +1,74 @@
 package com.notker.xp_storage.blocks;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.notker.xp_storage.XpFunctions;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.RotationAxis;
-import org.joml.Matrix4f;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
-import java.util.Objects;
+public class StorageBlockEntityRenderer implements BlockEntityRenderer<StorageBlockEntity, ObeliskRenderState> {
 
-public class StorageBlockEntityRenderer implements BlockEntityRenderer<StorageBlockEntity> {
+    private final ItemModelResolver itemModelResolver;
 
-    public StorageBlockEntityRenderer(BlockEntityRendererFactory.Context ctx) {
+    public StorageBlockEntityRenderer(BlockEntityRendererProvider.Context ctx) {
+        this.itemModelResolver = ctx.itemModelResolver();
     }
-
 
     @Override
-    public void render(StorageBlockEntity entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        HitResult rtr = mc.crosshairTarget;
-
-     
-        //System.out.println(entity);
-        if(entity != null && entity.getPos() != null && rtr != null && rtr.getType() == HitResult.Type.BLOCK && ((BlockHitResult)rtr).getBlockPos() != null && ((BlockHitResult)rtr).getBlockPos().equals(entity.getPos()))
-        {
-            Text levelsString = XpFunctions.xp_to_text(entity.getContainerExperience());
-            //TranslatableText levelsString = XpFunctions.xp_to_text(Integer.MAX_VALUE);
-            float opacity = MinecraftClient.getInstance().options.getTextBackgroundOpacity(0.25f);
-            int j = (int)(opacity * 255.0F) << 24;
-            float halfWidth = -mc.textRenderer.getWidth(levelsString) >> 1;
-            Matrix4f positionMatrix;
-
-            matrices.push();
-            matrices.translate(0.5D, 1.2D, 0.5D);
-            matrices.multiply(MinecraftClient.getInstance().getEntityRenderDispatcher().camera.getRotation());
-            // 1.20.5+ flipped the billboard convention: x scale is positive now,
-            // with the old negative x the text faces away from the camera and is culled
-            matrices.scale(0.0125F, -0.0125F, 0.0125F);
-            positionMatrix = matrices.peek().getPositionMatrix();
-
-            mc.textRenderer.draw(levelsString, halfWidth, 0, 553648127, false, positionMatrix, vertexConsumers, TextRenderer.TextLayerType.SEE_THROUGH, j, light); //Shadow
-            mc.textRenderer.draw(levelsString, halfWidth, 0, -1, false, positionMatrix, vertexConsumers, TextRenderer.TextLayerType.NORMAL , 0, light); //String
-            matrices.pop();
-        }
-
-        try {
-            //if (entity.containerExperience != 0) {
-            ItemStack displayItem;
-            if (entity != null && entity.vacuum) {
-
-                displayItem = new ItemStack(Items.HOPPER, 1);
-            } else {
-                displayItem = new ItemStack(Items.ENCHANTED_BOOK, 1);
-            }
-
-
-            if (entity != null && (entity.getCachedState().get(StorageBlock.CHARGED) || entity.vacuum)) {
-                matrices.push();
-                long time = Objects.requireNonNull(entity.getWorld()).getTime();
-
-                double offset = Math.sin((time + tickDelta) / 20.0) / 10.0;
-                matrices.translate(0.5, 0.40 + offset, 0.5);
-
-                //Quaternionf quaternionf = (new Quaternionf()).rotateY((time + tickDelta) * 3);
-                //matrices.multiply(quaternionf);
-
-                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((time + tickDelta) * 3));
-
-                int lightAbove = WorldRenderer.getLightmapCoordinates(entity.getWorld(), entity.getPos().up());
-                MinecraftClient.getInstance().getItemRenderer().renderItem(displayItem, ModelTransformationMode.GROUND, lightAbove, OverlayTexture.DEFAULT_UV, matrices, vertexConsumers, entity.getWorld(), 0);
-                matrices.pop();
-            }
-        } catch (Exception e) {
-           // System.out.println(e);
-        }
-
-
-
+    public ObeliskRenderState createRenderState() {
+        return new ObeliskRenderState();
     }
 
+    @Override
+    public void extractRenderState(StorageBlockEntity entity, ObeliskRenderState state, float partialTick, Vec3 cameraPos, ModelFeatureRenderer.CrumblingOverlay crumbling) {
+        BlockEntityRenderState.extractBase(entity, state, crumbling);
 
+        state.text = null;
+        HitResult hit = Minecraft.getInstance().hitResult;
+        if (hit != null && hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult blockHit
+                && blockHit.getBlockPos().equals(entity.getBlockPos())) {
+            state.text = XpFunctions.xp_to_text(entity.getContainerExperience());
+        }
+        state.distanceSq = cameraPos.distanceToSqr(Vec3.atCenterOf(entity.getBlockPos()));
+
+        boolean charged = entity.getBlockState().hasProperty(StorageBlock.CHARGED)
+                && entity.getBlockState().getValue(StorageBlock.CHARGED);
+        state.showItem = (charged || entity.vacuum) && entity.getLevel() != null;
+        if (state.showItem) {
+            long time = entity.getLevel().getGameTime();
+            state.spinDegrees = (time + partialTick) * 3f;
+            state.bobOffset = (float) (Math.sin((time + partialTick) / 20.0) / 10.0);
+            ItemStack displayItem = new ItemStack(entity.vacuum ? Items.HOPPER : Items.ENCHANTED_BOOK);
+            itemModelResolver.updateForTopItem(state.item, displayItem, ItemDisplayContext.GROUND, entity.getLevel(), null, 0);
+        }
+    }
+
+    @Override
+    public void submit(ObeliskRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (state.text != null) {
+            // vanilla nametag pipeline: handles billboarding, centering and the see through pass
+            collector.submitNameTag(poseStack, new Vec3(0.5, 1.2, 0.5), 0, state.text, true, state.lightCoords, state.distanceSq, camera);
+        }
+
+        if (state.showItem) {
+            poseStack.pushPose();
+            poseStack.translate(0.5f, 0.4f + state.bobOffset, 0.5f);
+            poseStack.mulPose(Axis.YP.rotationDegrees(state.spinDegrees));
+            state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            poseStack.popPose();
+        }
+    }
 }

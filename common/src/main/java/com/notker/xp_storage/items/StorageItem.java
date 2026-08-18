@@ -1,40 +1,36 @@
 package com.notker.xp_storage.items;
 
-import com.notker.xp_storage.XpStorage;
 import com.notker.xp_storage.regestry.ModItems;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public class StorageItem extends Item {
-    public StorageItem(Settings settings) {
-        super(settings);
+    public StorageItem(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public void appendTooltip(ItemStack itemStack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-
-        tooltip.add(Text.translatable("item.xps.more.info.tooltip"));
-        if (InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), XpStorage.shiftKey)) {
-
-            tooltip.remove(Text.translatable("item.xps.more.info.tooltip"));
+    public void appendHoverText(ItemStack itemStack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        if (com.notker.xp_storage.XpStorageClient.hasShiftDown()) {
             if (this.equals(ModItems.INSPECTOR.get())) {
-                tooltip.add(Text.translatable("item.tooltip.inspector").formatted(Formatting.AQUA));
+                tooltip.accept(Component.translatable("item.tooltip.inspector").withStyle(ChatFormatting.AQUA));
             }
 
             if (this.equals(ModItems.LOCK.get())) {
-                tooltip.add(Text.translatable("item.tooltip.lock").formatted(Formatting.AQUA));
+                tooltip.accept(Component.translatable("item.tooltip.lock").withStyle(ChatFormatting.AQUA));
             }
 
             if (this.equals(ModItems.KEY.get())) {
-                tooltip.add(Text.translatable("item.tooltip.key").formatted(Formatting.AQUA));
+                tooltip.accept(Component.translatable("item.tooltip.key").withStyle(ChatFormatting.AQUA));
             }
+        } else {
+            tooltip.accept(Component.translatable("item.xps.more.info.tooltip"));
         }
     }
 }

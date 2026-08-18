@@ -1,9 +1,7 @@
 {
     "type":  "minecraft:crafting_shapeless",
     "ingredients":  [
-                        {
-                            "item":  "xps:soul_copper_ingot"
-                        }
+                        "xps:soul_copper_ingot"
                     ],
     "result":  {
                    "count":  9,

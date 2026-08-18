@@ -1,56 +1,49 @@
 package com.notker.xp_storage.items;
 
 import com.notker.xp_storage.XpStorage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.Level;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public class Xp_Berries extends Item {
-    public Xp_Berries(Settings settings) {
-        super(settings);
+    public Xp_Berries(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public boolean hasGlint(ItemStack stack) {
-        return true;
-    }
-
-    @Override
-    public ItemStack finishUsing(ItemStack stack, World world, LivingEntity user) {
-        ServerWorld sw = world instanceof ServerWorld ? (ServerWorld) world : null;
-        PlayerEntity pe = user instanceof PlayerEntity ? (PlayerEntity) user : null;
+    public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity user) {
+        ServerLevel sw = level instanceof ServerLevel ? (ServerLevel) level : null;
+        Player pe = user instanceof Player ? (Player) user : null;
         if (sw != null && pe != null) {
-            if (pe.isSneaking()) {
-                world.spawnEntity(new ExperienceOrbEntity(world, user.getX(), user.getY(), user.getZ(), XpStorage.XP_PER_BERRIE));
+            if (pe.isShiftKeyDown()) {
+                level.addFreshEntity(new ExperienceOrb(level, user.getX(), user.getY(), user.getZ(), XpStorage.XP_PER_BERRIE));
             } else {
-                pe.addExperience(XpStorage.XP_PER_BERRIE);
+                pe.giveExperiencePoints(XpStorage.XP_PER_BERRIE);
             }
         }
 
-        return super.finishUsing(stack, world, user);
+        return super.finishUsingItem(stack, level, user);
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        super.appendTooltip(stack, context, tooltip, type);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
 
-        tooltip.add(Text.translatable("item.xps.more.info.tooltip"));
-        if (InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), XpStorage.shiftKey)) {
-            tooltip.remove(Text.translatable("item.xps.more.info.tooltip"));
-
-            tooltip.add(Text.translatable("item.tooltip.xp_berrie", XpStorage.XP_PER_BERRIE).formatted(Formatting.WHITE));
-            tooltip.add(Text.translatable("item.tooltip.xp_berrie_sneak").formatted(Formatting.AQUA));
+        if (com.notker.xp_storage.XpStorageClient.hasShiftDown()) {
+            tooltip.accept(Component.translatable("item.tooltip.xp_berrie", XpStorage.XP_PER_BERRIE).withStyle(ChatFormatting.WHITE));
+            tooltip.accept(Component.translatable("item.tooltip.xp_berrie_sneak").withStyle(ChatFormatting.AQUA));
+        } else {
+            tooltip.accept(Component.translatable("item.xps.more.info.tooltip"));
         }
     }
 }

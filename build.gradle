@@ -1,7 +1,7 @@
 plugins {
-    id "architectury-plugin" version "3.4-SNAPSHOT"
-    id "dev.architectury.loom" version "1.7-SNAPSHOT" apply false
-    id "com.github.johnrengelman.shadow" version "8.1.1" apply false
+    id "architectury-plugin" version "3.5-SNAPSHOT"
+    id "dev.architectury.loom-no-remap" version "1.17-SNAPSHOT" apply false
+    id "com.gradleup.shadow" version "9.6.1" apply false
 }
 
 architectury {
@@ -16,37 +16,29 @@ allprojects {
 subprojects {
     apply plugin: "java"
     apply plugin: "architectury-plugin"
-    apply plugin: "dev.architectury.loom"
+    apply plugin: "dev.architectury.loom-no-remap"
 
     base {
         archivesName = "$rootProject.archives_base_name-$project.name"
     }
 
     repositories {
-        maven { url "https://maven.blamejared.com" } // Patchouli
         maven { url "https://maven.neoforged.net/releases/" }
-    }
-
-    loom {
-        silentMojangMappingsLicense()
     }
 
     dependencies {
         minecraft "com.mojang:minecraft:$rootProject.minecraft_version"
-        mappings loom.layered {
-            it.mappings("net.fabricmc:yarn:$rootProject.yarn_mappings:v2")
-            it.mappings("dev.architectury:yarn-mappings-patch-neoforge:$rootProject.yarn_mappings_patch_neoforge_version")
-        }
+        // 26.x is unobfuscated: no mappings, no remapping
     }
 
     java {
         withSourcesJar()
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     tasks.withType(JavaCompile).configureEach {
         it.options.encoding = "UTF-8"
-        it.options.release = 21
+        it.options.release = 25
     }
 }

@@ -2,22 +2,27 @@ package com.notker.xp_storage.blocks;
 
 import com.notker.xp_storage.XpStorage;
 import com.notker.xp_storage.regestry.ModBlocks;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.predicate.entity.EntityPredicates;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.text.Text;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -30,7 +35,7 @@ public class StorageBlockEntity extends BlockEntity {
     public static final long CAPACITY = XpStorage.BUCKET * Integer.MAX_VALUE;
 
     public UUID player_uuid = Util.NIL_UUID;
-    public Text playerName = Text.of("");
+    public Component playerName = Component.empty();
     public boolean vacuum = false;
     public boolean isAuthPlayer = false;
 
@@ -79,34 +84,34 @@ public class StorageBlockEntity extends BlockEntity {
     }
 
     public void onContentsChanged() {
-        if (world != null && !world.isClient) {
-            BlockState state = getCachedState();
+        if (level != null && !level.isClientSide()) {
+            BlockState state = getBlockState();
             boolean charged = xpDroplets != 0;
-            if (state.contains(CHARGED) && state.get(CHARGED) != charged) {
-                world.setBlockState(pos, state.with(CHARGED, charged));
+            if (state.hasProperty(CHARGED) && state.getValue(CHARGED) != charged) {
+                level.setBlock(worldPosition, state.setValue(CHARGED, charged), Block.UPDATE_ALL);
             }
         }
         isAuthPlayer = false;
-        markDirty();
+        setChanged();
         sync();
     }
 
-    // Ask the server to resend this block entity to clients (flushUpdates -> toUpdatePacket).
-    // Keeps the hovering xp text in sync. Never call this from writeNbt!
+    // Ask the server to resend this block entity to clients (getUpdatePacket path).
+    // Keeps the hovering xp text in sync. Never call this from saveAdditional!
     public void sync() {
-        if (world != null && !world.isClient) {
-            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 
     public void setUuidAndNameTo() {
-        setUuidAndNameTo(Util.NIL_UUID, Text.of(""));
+        setUuidAndNameTo(Util.NIL_UUID, Component.empty());
     }
 
-    public void setUuidAndNameTo(UUID id, Text name) {
+    public void setUuidAndNameTo(UUID id, Component name) {
         this.player_uuid = id;
         this.playerName = name;
-        this.markDirty();
+        this.setChanged();
         this.sync();
     }
 
@@ -120,70 +125,68 @@ public class StorageBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void writeNbt(NbtCompound tag, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(tag, registries);
-        tag.putLong("amount", this.xpDroplets);
-        tag.putUuid("player_uuid", this.player_uuid);
-        tag.putString("playerName", this.playerName.getString());
-        tag.putBoolean("vacuum", this.vacuum);
+    protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        out.putLong("amount", this.xpDroplets);
+        out.store("player_uuid", UUIDUtil.CODEC, this.player_uuid);
+        out.putString("playerName", this.playerName.getString());
+        out.putBoolean("vacuum", this.vacuum);
     }
 
     @Override
-    public void readNbt(NbtCompound tag, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(tag, registries);
-        if (tag.contains("containerExperience")) {
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        if (input.getInt("containerExperience").isPresent()) {
             // pre 0.4 worlds stored plain xp
-            this.xpDroplets = (long) tag.getInt("containerExperience") * XpStorage.MB_PER_XP;
+            this.xpDroplets = (long) input.getIntOr("containerExperience", 0) * XpStorage.MB_PER_XP;
         } else {
-            this.xpDroplets = tag.getLong("amount");
+            this.xpDroplets = input.getLongOr("amount", 0);
         }
 
-        if (tag.containsUuid("player_uuid")) {
-            this.player_uuid = tag.getUuid("player_uuid");
-        }
-        this.playerName = Text.of(tag.getString("playerName"));
-        this.vacuum = tag.getBoolean("vacuum");
+        this.player_uuid = input.read("player_uuid", UUIDUtil.CODEC).orElse(Util.NIL_UUID);
+        this.playerName = Component.literal(input.getStringOr("playerName", ""));
+        this.vacuum = input.getBooleanOr("vacuum", false);
     }
 
-    /** Nbt attached to the dropped item so the obelisk keeps its content. */
-    public NbtCompound getNbtData() {
-        NbtCompound stackTag = new NbtCompound();
-        stackTag.putUuid("player_uuid", this.player_uuid);
-        stackTag.putString("playerName", this.playerName.getString());
-        stackTag.putLong("amount", this.xpDroplets);
-        stackTag.putBoolean("vacuum", this.vacuum);
-        return stackTag;
+    /** Data attached to the dropped item so the obelisk keeps its content. */
+    public TagValueOutput buildItemData() {
+        TagValueOutput out = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
+        out.store("player_uuid", UUIDUtil.CODEC, this.player_uuid);
+        out.putString("playerName", this.playerName.getString());
+        out.putLong("amount", this.xpDroplets);
+        out.putBoolean("vacuum", this.vacuum);
+        return out;
     }
 
     public void toggleVacuum() {
         this.vacuum = !this.vacuum;
-        this.markDirty();
+        this.setChanged();
         this.sync();
     }
 
     @Nullable
     @Override
-    public Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        return this.createNbt(registries);
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveWithoutMetadata(registries);
     }
 
-    public static void tick(World world, BlockPos pos, BlockState state, StorageBlockEntity sbe) {
-        if (sbe.vacuum && world != null) {
+    public static void tick(Level level, BlockPos pos, BlockState state, StorageBlockEntity sbe) {
+        if (sbe.vacuum && level != null) {
 
-            Vec3d center = new Vec3d(pos.getX(), pos.getY() + 2.5D, pos.getZ());
-            List<ExperienceOrbEntity> validEntitys = world.getEntitiesByClass(ExperienceOrbEntity.class, Box.of(center, 9D, 5D, 9D), EntityPredicates.VALID_ENTITY);
+            Vec3 center = new Vec3(pos.getX(), pos.getY() + 2.5D, pos.getZ());
+            List<ExperienceOrb> validEntitys = level.getEntitiesOfClass(ExperienceOrb.class, AABB.ofSize(center, 9D, 5D, 9D), EntitySelector.ENTITY_STILL_ALIVE);
 
-            validEntitys.forEach(experienceOrbEntity -> {
-                int xp = experienceOrbEntity.getExperienceAmount();
+            validEntitys.forEach(experienceOrb -> {
+                int xp = experienceOrb.getValue();
                 if (xp > 0) {
                     sbe.insertDroplets((long) xp * XpStorage.MB_PER_XP, false);
                 }
-                experienceOrbEntity.discard();
+                experienceOrb.discard();
             });
         }
     }

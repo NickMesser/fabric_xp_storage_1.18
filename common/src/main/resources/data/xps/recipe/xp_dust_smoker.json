@@ -1,8 +1,6 @@
 {
     "type":  "minecraft:smoking",
-    "ingredient":  {
-                       "item":  "minecraft:enchanted_book"
-                   },
+    "ingredient":  "minecraft:enchanted_book",
     "result":  {
                    "id":  "xps:xp_dust"
                },

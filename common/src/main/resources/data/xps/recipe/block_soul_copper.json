@@ -6,9 +6,7 @@
                     "III"
                 ],
     "key":  {
-                "I":  {
-                          "item":  "xps:soul_copper_ingot"
-                      }
+                "I":  "xps:soul_copper_ingot"
             },
     "result":  {
                    "count":  1,

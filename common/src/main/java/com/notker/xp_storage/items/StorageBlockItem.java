@@ -2,68 +2,63 @@ package com.notker.xp_storage.items;
 
 import com.notker.xp_storage.XpFunctions;
 import com.notker.xp_storage.XpStorage;
-import net.minecraft.block.Block;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.text.Text;
 import net.minecraft.util.Util;
-import java.util.List;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class StorageBlockItem extends BlockItem {
-    public StorageBlockItem(Block block, Settings settings) {
-        super(block, settings);
+    public StorageBlockItem(Block block, Properties properties) {
+        super(block, properties);
     }
 
-    private static NbtCompound getBlockEntityNbt(ItemStack stack) {
-        NbtComponent data = stack.get(DataComponentTypes.BLOCK_ENTITY_DATA);
-        return data != null ? data.copyNbt() : new NbtCompound();
-    }
-
-    @Override
-    public boolean hasGlint(ItemStack stack) {
-        return !getBlockEntityNbt(stack).isEmpty();
+    private static CompoundTag getBlockEntityTag(ItemStack stack) {
+        TypedEntityData<BlockEntityType<?>> data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        // read only view, never mutated here
+        return data != null ? data.getUnsafe() : new CompoundTag();
     }
 
     @Override
-    public void appendTooltip(ItemStack itemStack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        NbtCompound comp = getBlockEntityNbt(itemStack);
+    public void appendHoverText(ItemStack itemStack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        CompoundTag comp = getBlockEntityTag(itemStack);
         if (comp.isEmpty()) {
             return;
         }
 
-        tooltip.add(Text.translatable("item.xps.more.info.tooltip"));
-        if (InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), XpStorage.shiftKey)) {
-            tooltip.remove(Text.translatable("item.xps.more.info.tooltip"));
-
-            if (comp.containsUuid("player_uuid")) {
-                UUID id = comp.getUuid("player_uuid");
-                if (!id.equals(Util.NIL_UUID)) {
-                    String playerName = comp.getString("playerName");
-                    tooltip.add(Text.translatable("item.tooltip.owner", playerName));
-                }
+        if (com.notker.xp_storage.XpStorageClient.hasShiftDown()) {
+            UUID id = comp.read("player_uuid", UUIDUtil.CODEC).orElse(Util.NIL_UUID);
+            if (!id.equals(Util.NIL_UUID)) {
+                String playerName = comp.getStringOr("playerName", "");
+                tooltip.accept(Component.translatable("item.tooltip.owner", playerName));
             }
             int storedXP;
 
-            if (comp.contains("containerExperience")) {
-                storedXP = comp.getInt("containerExperience");
+            if (comp.getInt("containerExperience").isPresent()) {
+                storedXP = comp.getIntOr("containerExperience", 0);
             } else {
-                storedXP = (int) (comp.getLong("amount") / XpStorage.MB_PER_XP);
+                storedXP = (int) (comp.getLongOr("amount", 0) / XpStorage.MB_PER_XP);
             }
 
             if (storedXP > 0) {
-                tooltip.add(XpFunctions.xp_to_text(storedXP));
+                tooltip.accept(XpFunctions.xp_to_text(storedXP));
             }
 
-            if (comp.getBoolean("vacuum")) {
-                tooltip.add(Text.translatable("text.storageBlock.vacuum"));
+            if (comp.getBooleanOr("vacuum", false)) {
+                tooltip.accept(Component.translatable("text.storageBlock.vacuum"));
             }
+        } else {
+            tooltip.accept(Component.translatable("item.xps.more.info.tooltip"));
         }
     }
 }

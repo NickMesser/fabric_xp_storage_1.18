@@ -1,73 +1,80 @@
 package com.notker.xp_storage.items;
 
-import com.notker.xp_storage.XpStorage;
 import com.notker.xp_storage.regestry.ModComponents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
-import net.minecraft.world.World;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.CommonColors;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.level.Level;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class Xp_removerItem extends Item {
-    public Xp_removerItem(Settings settings) {
-        super(settings);
+    public Xp_removerItem(Properties properties) {
+        super(properties);
     }
 
     public boolean isRodMode(ItemStack stack) {
         return stack.getOrDefault(ModComponents.XP_REMOVER_MODE.get(), false);
     }
 
-    @Override
-    public boolean hasGlint(ItemStack stack) {
-        return isRodMode(stack);
+    /**
+     * hasGlint and model predicates are gone in 26.1, both are data now:
+     * glint override component and a custom_model_data float driving the item model.
+     */
+    private void applyMode(ItemStack stack, boolean rodMode) {
+        if (rodMode) {
+            stack.set(ModComponents.XP_REMOVER_MODE.get(), true);
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(1.0F), List.of(), List.of(), List.of()));
+        } else {
+            stack.remove(ModComponents.XP_REMOVER_MODE.get());
+            stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+            stack.remove(DataComponents.CUSTOM_MODEL_DATA);
+        }
     }
 
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
-        ItemStack stack = (user.getMainHandStack().getItem() instanceof Xp_removerItem) ? user.getMainHandStack() : user.getOffHandStack();
+    public InteractionResult use(Level level, Player user, InteractionHand hand) {
+        ItemStack stack = (user.getMainHandItem().getItem() instanceof Xp_removerItem) ? user.getMainHandItem() : user.getOffhandItem();
 
         // Play sound when switching
-        if (user.isSneaking()) {
-            if (world.isClient) {
-                user.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0F, 1.0F);
+        if (user.isShiftKeyDown()) {
+            if (level.isClientSide()) {
+                user.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F, 1.0F);
             }
 
-            if (isRodMode(stack)) {
-                stack.remove(ModComponents.XP_REMOVER_MODE.get());
-            } else {
-                stack.set(ModComponents.XP_REMOVER_MODE.get(), true);
-            }
+            applyMode(stack, !isRodMode(stack));
         }
 
-        return new TypedActionResult<>(ActionResult.SUCCESS, user.getStackInHand(hand));
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        super.appendTooltip(stack, context, tooltip, type);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
 
-        tooltip.add(Text.translatable("item.xps.more.info.tooltip"));
-        if (InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), XpStorage.shiftKey)) {
-            tooltip.remove(Text.translatable("item.xps.more.info.tooltip"));
-
-            tooltip.add(Text.translatable("item.tooltip.xp_remover_sneak").formatted(Formatting.RED));
+        if (com.notker.xp_storage.XpStorageClient.hasShiftDown()) {
+            tooltip.accept(Component.translatable("item.tooltip.xp_remover_sneak").withStyle(ChatFormatting.RED));
 
             if (isRodMode(stack)) {
-                tooltip.add(Text.translatable("item.tooltip.xp_rod").formatted(Formatting.AQUA));
+                tooltip.accept(Component.translatable("item.tooltip.xp_rod").withStyle(ChatFormatting.AQUA));
             } else {
-                tooltip.add(Text.translatable("item.tooltip.xp_remover").formatted(Formatting.AQUA));
+                tooltip.accept(Component.translatable("item.tooltip.xp_remover").withStyle(ChatFormatting.AQUA));
             }
-            tooltip.add(Text.translatable("item.tooltip.stack_size"));
+            tooltip.accept(Component.translatable("item.tooltip.stack_size"));
+        } else {
+            tooltip.accept(Component.translatable("item.xps.more.info.tooltip"));
         }
     }
 }
